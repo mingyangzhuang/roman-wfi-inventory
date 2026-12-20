@@ -1,0 +1,65 @@
+name: Roman WFI inventory
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [auto, daily, weekly, full]
+        default: auto
+  schedule:
+    - cron: '17 6 * * *'
+concurrency:
+  group: wfi-pages
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  refresh:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: inventory-state
+          path: state
+      - name: Rebuild and verify
+        env:
+          MODE: ${{ inputs.mode || 'auto' }}
+        run: |
+          set -eu
+          python3 -B -m unittest
+          cp -R state/postfocus postfocus
+          python3 -B refresh.py --mode "$MODE"
+          test -s postfocus/index.html
+          test "$(wc -l < postfocus/gaps.csv)" -eq 1
+          mkdir public
+          cp postfocus/{index.html,fields.csv,pointing_groups.csv,program_centers.csv,all.csv,status.json} public/
+          cp -R postfocus/centers state/postfocus/
+          cp postfocus/{inventory.sqlite3,exposures.json,query.json} state/postfocus/
+          git -C state config user.name github-actions
+          git -C state config user.email github-actions[bot]@users.noreply.github.com
+          git -C state add postfocus
+          if ! git -C state diff --cached --quiet; then
+            git -C state commit -m "Refresh public WFI inventory"
+            git -C state push origin HEAD:inventory-state
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: refresh
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: pages

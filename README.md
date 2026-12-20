@@ -1,0 +1,26 @@
+# Roman WFI public MAST inventory
+
+### Post-focus dashboard
+
+Open postfocus/index.html. Run `python3 -B refresh.py` to rebuild from MAST through the previous complete UTC day. Auto mode uses 7 days normally, 30 days on Mondays and all dates since 2026-10-13 on the first of each month. Use --mode daily, weekly or full to override. This is a one-shot command. See DEPLOY.md for optional GitHub scheduling. Only the latest seven complete UTC days are flagged provisional, and older days can also change. Each successful local run retains the prior snapshot in a hidden .previous-* directory.
+
+Within each program, 3 arcmin groups are assigned to the nearest field seed within 1 degree, largest groups first. These approximate fields support browsing. For PSF analysis use the smaller groups and verify the individual images. Field IDs and group IDs can change between runs. Use exposure keys to match snapshots. See fields.csv for the mapping. Internal calibrations are separate. The empirical focal-plane correction uses (3.41, −1.96) arcmin in the rotated frame. The main page and fields.csv use field centers, program_centers.csv uses the dominant fine pointing. The old programs.csv and psf.csv summaries group by visit prefix. fetch_centers.py is a legacy cache bootstrap only.
+
+### Standalone test utility
+
+From this directory, run a test hour:
+
+```sh
+python3 -m unittest -v
+python3 inventory.py --start 2026-12-14T11:00:00Z --end 2026-12-14T12:00:00Z --hours 1
+```
+
+Open `output/index.html`; `output/exposures.json` is the portable machine-readable snapshot. Rows in the report come from all successfully fetched time windows saved in `output/inventory.sqlite3`, not just the most recent request. The former STScI curated inventory is separate and unchanged.
+
+- Without date arguments the command refreshes the last three complete UTC days; this overlap can recover late-appearing records. Earlier gaps or older reprocessing need a separate historical refresh. For a resumable backfill, choose `--start`, `--end` (exclusive) and `--missing-only`; omit `--missing-only` to re-query the same dates.
+- All public *detector* categories are included (L1-only is allowed, as is ENG). IDs are `visit_id + exposure index`; SCAs and available data levels are tracked as sets. This is a census only of the successfully queried windows, not every planned Roman visit. L3/catalog products are not independent exposures.
+- API requests use UTC windows, split when a request times out or is dense, then paginate at 15 minutes or less. Failed windows are not saved as complete. Successful windows are committed independently; any failure exits non-zero and preserves the previously rendered HTML/JSON.
+- `WIM`/`WSM` are planned mode flags, not verified tracking. `DEFO` is flagged in the archive mode; other records, including those after final adjustment, are not certified nominal focus. Assess PSF candidates using execution notes, telemetry and images.
+- No upload or schedule is configured. To publish later, an approved GitHub workflow would persist the SQLite state across runs and deploy only the static report to Pages.
+
+
