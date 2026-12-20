@@ -10,8 +10,13 @@ ROOT=Path(__file__).resolve().parent
 START=inv.utc('2026-10-13')
 def interval(end,mode):
     if mode=='auto':
-        mode='full' if end.day==1 else 'weekly' if end.weekday()==0 else 'daily'
-    return max(START,{'daily':end-timedelta(days=7),'weekly':end-timedelta(days=30),'full':START}[mode])
+        mode='monthly' if end.day==1 else 'weekly' if end.weekday()==0 else 'daily'
+    if mode=='monthly':
+        start=end.replace(day=1)
+        for _ in range(2):
+            start=(start-timedelta(days=1)).replace(day=1)
+        return max(START,start)
+    return max(START,{'daily':end-timedelta(days=3),'weekly':end-timedelta(days=15),'full':START}[mode])
 
 def update(stage,start,end):
     inv.COLS.extend(['program_title','ra','dec'])
@@ -78,7 +83,7 @@ def publish(stage,out):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()
-    p.add_argument('--mode',choices=['auto','daily','weekly','full'],default='auto')
+    p.add_argument('--mode',choices=['auto','daily','weekly','monthly','full'],default='auto')
     p.add_argument('--end',type=inv.utc,default=datetime.now(timezone.utc).replace(hour=0,minute=0,second=0,microsecond=0))
     p.add_argument('--stage-only',type=Path)
     args=p.parse_args()

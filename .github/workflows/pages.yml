@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [auto, daily, weekly, full]
+        options: [auto, daily, weekly, monthly, full]
         default: auto
   schedule:
     - cron: '17 6 * * *'

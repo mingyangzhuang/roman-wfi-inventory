@@ -96,7 +96,14 @@ class PointingTest(unittest.TestCase):
 
     def test_schedule(self):
         from refresh import interval
-        for day,expected in [('2026-12-20','2026-12-13'),('2026-12-21','2026-11-21'),('2027-02-01','2026-10-13')]:
+        for day,expected in [
+            ('2026-12-20','2026-12-17'),
+            ('2026-12-21','2026-12-06'),
+            ('2026-12-01','2026-10-13'),
+            ('2027-01-01','2026-11-01'),
+            ('2027-02-01','2026-12-01'),  # Monday and first of month
+            ('2028-04-01','2028-02-01'),
+        ]:
             self.assertEqual(interval(utc(day),'auto'),utc(expected))
 
     def test_field_preserves_groups(self):
