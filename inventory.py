@@ -142,10 +142,17 @@ def render(rows,cover,requested,bundle=None,status=None):
     cutoff=status.get('cutoff','9999')
     for r,label in zip(compact,bundle[1]):
         r.extend([label,mapping[label],'Provisional' if r[0]>=cutoff else ''])
+    for r,x in zip(compact,rows):
+        r.extend([x.get('filedate',''),x.get('event',''),x.get('detected',''),x.get('affected','')])
     info=''
     if status:
-        info=escape(f"Last updated UTC {status['updated']} · Latest exposure {rows[-1]['time'] if rows else '—'} · New {status['new']:,} · Updated {status['changed']:,} · Absent {status['absent']:,}")
-        info=f'<p>{info}</p><p class="warn">Provisional from {cutoff[:10]} UTC · Recent observations may still be processing. Successful queries do not guarantee complete ingestion.</p>'
+        current=Counter(x.get('event') for x in rows if x.get('detected')==status['updated'])
+        buttons=''.join(f'<button data-kind="{kind}" class="c{i}">{title} <b>{sum(n for k,n in current.items() if k and kind in k):,}</b></button>' for i,(kind,title) in enumerate([('New observation','New observations'),('Reprocess','Likely reprocessed'),('products','Added products'),('Baseline','Baseline')]))
+        info=f"""<p>Last updated UTC <time id="run">{escape(status['updated'])}</time> · Latest exposure {escape(rows[-1]['time'])}</p>
+        <div class="changes"><strong>File Date · {status['file_start'][:10]} to {status['file_end'][:10]} UTC (end exclusive)</strong>
+        <p>{buttons}</p>Choose a count to see this refresh. An exposure can have both reprocessing and new products.
+        <details><summary>How changes are classified</summary>New observations are new exposure IDs. New filenames on a known detector are added products. A later file-set date with no new products, or a size change for the same filename, suggests reprocessing. MAST reports a date for the detector set, not every product. Baseline marks first checks of previously known exposures. Blank dates have not yet been checked. No change is counted for a repeat scan. Dates shown are the latest tracked per exposure. <a href="file_changes.csv">Download file history (CSV)</a></details></div>
+        <p class="warn">Provisional from {cutoff[:10]} UTC · Recent observations may still be processing.</p>"""
     catalog=json.dumps(programs).replace('<',r'\u003c')
     data=json.dumps(compact,separators=(',',':'),ensure_ascii=True).replace('<',r'\u003c')
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -159,11 +166,12 @@ thead th{{background:#e7eff7;position:sticky;top:0}}tbody tr:nth-child(even){{ba
 select,input,button{{font:inherit}}button{{cursor:pointer}} summary{{cursor:pointer}} .warn{{color:#8a4112}}
 #programs td{{white-space:normal;line-height:1.45}}#programs>tr>td:nth-child(2){{min-width:180px;font-weight:600}}#programs td:last-child{{min-width:170px}}#programs td:nth-child(3){{min-width:152px}}
 #programs .panel{{background:#eef6fb;padding:12px}}.panel table{{background:white}}.panel th{{position:sticky;top:0}}#programs .panel td:nth-child(3){{min-width:0}}#programs button,#clear{{color:#065780;background:#edf6fc;border:1px solid #b0d1e4;border-radius:5px;padding:5px 8px;cursor:pointer}}#programs button:hover{{background:#d4ecfc}}#programs tr:hover>td{{background:#f1f8fc}}
+.changes{{border-top:1px solid #cfdae6;padding:14px 0 6px}}.changes button,.badge{{padding:7px 10px;border:0;border-radius:6px;font-size:14px;font-weight:600}}.changes button{{cursor:pointer;margin:9px 8px 0 0}}.changes button:hover{{outline:2px solid #4682a9}}.changes b{{padding-left:10px;font-size:18px}}.c0{{color:#106444;background:#d5f4e6}}.c1{{color:#843c05;background:#ffebcd}}.c2{{color:#184998;background:#e0edff}}.c3{{color:#465469;background:#edf0f6}}
 </style><main><header><h1>Roman WFI Public MAST Inventory</h1>{info}
 <p><b>{len(set(x['pid'] for x in rows)):,} programs · {visits:,} visits · {len(rows):,} exposures</b></p>
 <p>{escape(' · '.join(f'{k}: {unique[k]} PIDs / {counts[k]:,} exposures' for k in sorted(counts)))}</p>
 <p>Source: <a href="{FORM}">MAST WFI Search</a>. Public detector datasets only; no preselected PID or category. SCA products are collapsed into exposures.</p>
-<details><summary>UTC coverage (end exclusive)</summary><p>{escape(coverage)}</p></details>
+<details><summary>{'File Date queries' if status else 'UTC coverage'} (end exclusive)</summary><p>{escape(coverage)}</p></details>
 <p class="warn">Gaps in latest requested window: {escape(gap_text)}.</p>
 <small>Guide mode is a planned configuration, not proof of guiding performance. DEFO modes flag configured defocus; other records are not certified in focus. PA is spacecraft V3.</small></header>
 <section><h2>Programs</h2><p>Choose a PID or expand its fields, then inspect 3′ groups to filter exposures. The center shown is the largest sky field.</p>
@@ -176,9 +184,11 @@ select,input,button{{font:inherit}}button{{cursor:pointer}} summary{{cursor:poin
 <label>Search <input id="q" type="search" placeholder="PID, Obs, filter, date…"></label>
 <label>Category <select id="category"><option value="">All</option></select></label>
 <label>Guide configuration <select id="guide"><option value="">All</option><option value="nominal">WIM / WSM only</option><option value="defo">DEFO flagged</option><option value="none">NONE / unknown</option></select></label>
-<label>Order <select id="order"><option value="time">Newest first</option><option value="obs">PID / Obs / Visit</option></select></label>
+<label>Last change <select id="event"><option value="">All</option><option>New observation</option><option value="Reprocess">Likely reprocessed</option><option value="products">Added products</option><option>Baseline</option></select></label>
+<label><input type="checkbox" id="latest"> This refresh only</label>
+<label>Order <select id="order"><option value="time">Exposure start ↓</option><option value="file">File Date ↓</option><option value="detected">Change detected ↓</option><option value="obs">PID / Obs / Visit</option></select></label>
 <p><button id="prev">Previous</button> <button id="next">Next</button> <span id="status" role="status"></span></p>
-<div class="scroll"><table><thead><tr><th>Start UTC</th><th>PID</th><th>Category</th><th>Obs</th><th>Visit</th><th>Exposure</th><th>Optical</th><th>Mode</th><th>Guide mode</th><th>PA V3 °</th><th>SCAs</th><th>Levels</th><th>Group</th><th>Field</th><th>Status</th></tr></thead><tbody id="exposures"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Last change</th><th>File Date UTC</th><th>Start UTC</th><th>PID</th><th>Category</th><th>Obs</th><th>Visit</th><th>Exposure</th><th>Optical</th><th>Mode</th><th>Guide mode</th><th>PA V3 °</th><th>SCAs</th><th>Levels</th><th>Group</th><th>Field</th><th>Status</th><th>Detected UTC</th><th>Sets</th></tr></thead><tbody id="exposures"></tbody></table></div>
 </section></main>
 <script id="catalog" type="application/json">{catalog}</script><script id="data" type="application/json">{data}</script>
 <script>
@@ -189,16 +199,19 @@ let pid=null,page=0; const size=150;
 {Path(__file__).with_name('programs.js').read_text()}
 function draw(){{
  const terms=el('q').value.trim().toLowerCase().split(/\\s+/), cat=el('category').value,g=el('guide').value;
- const filtered=all.filter(r=>{{const modes=r[8].split(', ');return (pid===null||r[1]===pid)&&(group===null||r[12]===group||r[13]===group)&&(!cat||r[2]===cat)
+ const filtered=all.filter(r=>{{const modes=r[8].split(', ');return (!el('event').value||r[16].includes(el('event').value))&&(!el('latest').checked||r[17]===el('run')?.textContent)&&(pid===null||r[1]===pid)&&(group===null||r[12]===group||r[13]===group)&&(!cat||r[2]===cat)
  &&(!g||(g==='nominal'?modes.every(m=>['WIM','WSM'].includes(m)):g==='defo'?modes.some(m=>m.startsWith('DEFO')):modes.some(m=>['NONE','Unknown'].includes(m))))
  &&terms.every(v=>r.join(' ').toLowerCase().includes(v));}});
- filtered.sort((a,b)=>el('order').value==='obs'?(a[1]-b[1]||a[3]-b[3]||a[4].localeCompare(b[4])||a[5].localeCompare(b[5])):b[0].localeCompare(a[0]));
+ const sortIndex=el('order').value==='file'?15:el('order').value==='detected'?17:0;
+ filtered.sort((a,b)=>el('order').value==='obs'?(a[1]-b[1]||a[3]-b[3]||a[4].localeCompare(b[4])||a[5].localeCompare(b[5])):b[sortIndex].localeCompare(a[sortIndex])||b[0].localeCompare(a[0]));
  const max=Math.max(0,Math.ceil(filtered.length/size)-1);page=Math.min(max,Math.max(0,page));
- const tbody=el('exposures');tbody.replaceChildren();for(const r of filtered.slice(page*size,(page+1)*size)){{const tr=tbody.insertRow();for(const c of r)tr.insertCell().textContent=c;}}
+ const tbody=el('exposures');tbody.replaceChildren();for(const r of filtered.slice(page*size,(page+1)*size)){{const tr=tbody.insertRow();const tag=tr.insertCell();tag.textContent=r[16].replace('Reprocess','Likely reprocessed')||'—';
+ if(r[16])tag.className='badge '+(r[16].startsWith('Reprocess')?'c1':r[16]==='Added products'?'c2':r[16]==='Baseline'?'c3':'c0');
+ for(const c of [r[15]||'—',...r.slice(0,15),r[17],r[18]])tr.insertCell().textContent=c;}}
  el('prev').disabled=page===0;el('next').disabled=page===max;
  el('status').textContent=filtered.length.toLocaleString()+' exposures · page '+(page+1)+' / '+(max+1);
 }}
-el('q').oninput=()=>{{page=0;draw();}};for(const i of ['category','guide','order'])el(i).onchange=()=>{{page=0;draw();}};
+el('q').oninput=()=>{{page=0;draw();}};for(const i of ['category','guide','order','event','latest'])el(i).onchange=()=>{{page=0;draw();}};
 el('prev').onclick=()=>{{page--;draw();}};el('next').onclick=()=>{{page++;draw();}};draw();
 </script></html>"""
 

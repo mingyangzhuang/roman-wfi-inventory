@@ -2,6 +2,7 @@ const catalog=JSON.parse(el('catalog').textContent);
 let group=null;
 const cell=(tr,value)=>{const td=tr.insertCell();td.textContent=value;return td};
 function pick(k,id=null){
+  el('event').value='';el('latest').checked=false;
   pid=k;group=id;el('order').value=id?'obs':'time';el('q').value='';el('category').value='';el('guide').value='';
   el('selection').textContent=id?(id.includes('-F')?'Field ':'Group ')+id:k?'PID '+k:'All programs';
   page=0;draw();el('selection').scrollIntoView({block:'center'});
@@ -55,4 +56,8 @@ el('findProgram').oninput=()=>{
   const hide=!rows[i].textContent.toLowerCase().includes(q);
   rows[i].hidden=hide;rows[i+1].hidden=hide||rows[i].querySelector('[aria-expanded]').getAttribute('aria-expanded')==='false';
  }
+};
+
+for(const b of document.querySelectorAll('[data-kind]'))b.onclick=()=>{
+  pick(null);el('event').value=b.dataset.kind;el('latest').checked=true;el('order').value='file';draw();
 };

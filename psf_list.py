@@ -12,7 +12,10 @@ a,b=map(lambda x:stamp(utc(x)),('2026-10-13',json.loads((out/'query.json').read_
 visits={x['visit_id']:x for x in json.loads((root.parent/'commissioning_inventory/public/visits.json').read_text())} if (root.parent/'commissioning_inventory/public/visits.json').exists() else {}
 db=sqlite3.connect((out/'inventory.sqlite3').as_uri()+'?mode=ro',uri=True)
 db.execute('BEGIN')
-missing=gaps(a,b,union(db.execute('select a,b from covered')))
+if db.execute("select 1 from sqlite_master where name='file_windows'").fetchone():
+    missing=gaps(json.loads((out/'query.json').read_text())[0],b,union(db.execute('select a,b from file_windows')))
+else:
+    missing=gaps(a,b,union(db.execute('select a,b from covered')))
 rows=[json.loads(r[0]) for r in db.execute('select payload from exposures where t>=? and t<? order by t,k',(a,b))]
 db.close()
 def save(name,header,data):
@@ -31,11 +34,11 @@ for x in rows:
     m=visits.get(v,{})
     pos=(m.get('wfi_cen_ra',''),m.get('wfi_cen_dec',''))
     ok=x['mode']=='WFI_IMAGE' and x['guide']==['WIM'] and x['optical'] in filters
-    details.append([x['time'],x['pid'],x['category'],x['key'],x['mode'],x['optical'],' '.join(x['guide']),len(x['scas']),' '.join(x['levels']),*pos,ok])
+    details.append([x['time'],x['pid'],x['category'],x['key'],x['mode'],x['optical'],' '.join(x['guide']),len(x['scas']),' '.join(x['levels']),*pos,ok,x.get('filedate',''),x.get('event',''),x.get('detected',''),x.get('affected','')])
     if ok:
         groups[key][x['optical']]+=1
         coords[key].add(pos)
-save('all',['UTC','PID','category','exposure','mode','filter','planned guide','SCAs','levels','visit RA','visit Dec','PSF candidate'],details)
+save('all',['UTC','PID','category','exposure','mode','filter','planned guide','SCAs','levels','visit RA','visit Dec','PSF candidate','Latest File Date UTC','Last change','Detected UTC','Affected file sets'],details)
 rank=[]
 for k,c in groups.items():
     pts=coords[k]

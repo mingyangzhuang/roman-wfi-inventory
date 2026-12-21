@@ -3,8 +3,7 @@ import argparse, json, shutil, sys, tempfile
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 import inventory as inv
-from pointings import vector,center
-from collections import defaultdict
+from contextlib import closing
 
 ROOT=Path(__file__).resolve().parent
 START=inv.utc('2026-10-13')
@@ -18,32 +17,7 @@ def interval(end,mode):
         return max(START,start)
     return max(START,{'daily':end-timedelta(days=3),'weekly':end-timedelta(days=15),'full':START}[mode])
 
-def update(stage,start,end):
-    inv.COLS.extend(['program_title','ra','dec'])
-    original=inv.collapse
-    positions={}
-    def enriched(raw):
-        rows=original(raw)
-        det=defaultdict(dict)
-        for x in raw:
-            m=inv.KEY.search(x['fileSetName'])
-            det[m['visit']+'_'+m['seq']][m['sca']]=x
-        for r in rows:
-            group=det[r['key']]
-            vs=[vector(x['ra'],x['dec']) for x in group.values() if x.get('ra')!=None and x.get('dec')!=None]
-            title=next(iter(group.values()))['program_title']
-            positions[r['key']]=[title,*(center(vs) if len(vs)==18 else (None,None))]
-        return rows
-    inv.collapse=enriched
-    sys.argv=['inventory','--out',str(stage),'--start',start.isoformat(),'--end',end.isoformat(),'--workers','4']
-    if inv.main():raise RuntimeError('Query failed. Snapshot unchanged.')
-    rows=json.loads((stage/'exposures.json').read_text())
-    days=defaultdict(dict)
-    for r in rows:
-        if r['key'] in positions:days[r['time'][:10]][r['key']]=positions[r['key']]
-    (stage/'centers').mkdir(exist_ok=True)
-    for day,data in days.items():inv.atomic(stage/'centers'/(day+'.json'),json.dumps(data))
-    inv.atomic(stage/'query.json',json.dumps([inv.stamp(start),inv.stamp(end),inv.stamp(datetime.now(timezone.utc))]))
+from filedates import update
 
 def publish(stage,out):
     import csv, os, subprocess, sqlite3
@@ -53,13 +27,13 @@ def publish(stage,out):
     old=json.loads((out/'exposures.json').read_text()) if (out/'exposures.json').exists() else []
     before={x['key']:x for x in old}
     after={x['key']:x for x in rows}
-    with sqlite3.connect(stage/'inventory.sqlite3') as db:
-        cover=inv.union(db.execute('SELECT a,b FROM covered'))
-    if inv.gaps(inv.stamp(START),end,cover) or not rows or rows[-1]['time']>=end:
+    with closing(sqlite3.connect(stage/'inventory.sqlite3')) as db:
+        cover=inv.union(db.execute('SELECT a,b FROM file_windows'))
+    if inv.gaps(start,end,cover) or not rows or rows[-1]['time']>=end:
         raise ValueError('Incomplete coverage or inconsistent end date')
     status=dict(updated=updated,cutoff=inv.stamp(inv.utc(end)-timedelta(days=7)),
                 new=len(after.keys()-before.keys()),absent=len(before.keys()-after.keys()),
-                changed=sum(after[k]!=before[k] for k in after.keys() & before.keys()))
+                changed=sum(r.get("detected")==updated and r.get("event") not in ("Baseline","New observation") for r in rows),file_start=start,file_end=end)
     bundle=build(rows,stage)
     export(bundle,stage)
     catalog,mapping=fields(bundle,rows)
@@ -89,18 +63,15 @@ if __name__=='__main__':
     args=p.parse_args()
     out=ROOT/'postfocus'
     start=interval(args.end,args.mode)
-    if not (out/'inventory.sqlite3').exists():start=START
+    if not (out/'inventory.sqlite3').exists():p.error('Restore the inventory-state snapshot first')
     if args.end!=args.end.replace(hour=0,minute=0,second=0,microsecond=0) or args.end<=START:
         p.error('Use a UTC midnight after 2026-10-13')
     if args.stage_only:
         shutil.copytree(out,args.stage_only)
         update(args.stage_only,start,args.end)
     else:
-        import sqlite3
-        if out.exists() and (out/'inventory.sqlite3').exists():
-            with sqlite3.connect(out/'inventory.sqlite3') as db:
-                latest=db.execute('SELECT MAX(b) FROM covered').fetchone()[0]
-            if latest:start=min(start,inv.utc(latest))
+        if (out/'query.json').exists():
+            start=min(start,inv.utc(json.loads((out/'query.json').read_text())[1]))
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
             stage=Path(tmp)/'snapshot'
             if out.exists():shutil.copytree(out,stage)

@@ -38,9 +38,9 @@ jobs:
           test -s postfocus/index.html
           test "$(wc -l < postfocus/gaps.csv)" -eq 1
           mkdir public
-          cp postfocus/{index.html,fields.csv,pointing_groups.csv,program_centers.csv,all.csv,status.json} public/
+          cp postfocus/{index.html,fields.csv,pointing_groups.csv,program_centers.csv,all.csv,status.json,file_changes.csv} public/
           cp -R postfocus/centers state/postfocus/
-          cp postfocus/{inventory.sqlite3,exposures.json,query.json} state/postfocus/
+          cp postfocus/{inventory.sqlite3,exposures.json,query.json,files.json.gz,file_changes.csv} state/postfocus/
           git -C state config user.name github-actions
           git -C state config user.email github-actions[bot]@users.noreply.github.com
           git -C state add postfocus
