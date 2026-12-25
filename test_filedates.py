@@ -8,6 +8,16 @@ import filedates as f
 from test_inventory import datum
 
 class FileDateTest(unittest.TestCase):
+    def test_manifest_retry(self):
+        def row(n):
+            return dict(dataset=n,filename=n+'_cal.asdf',access='PUBLIC',size=42)
+        with patch('filedates.post',side_effect=[{'products':[row('a'),row('other')]},{'products':[row('b')]}]) as post:
+            self.assertEqual(set(f.products(['a','b'])),{'a','b'})
+            self.assertEqual(post.call_args.args[0]['dataset_ids'],['b'])
+        with patch('filedates.post',return_value={'products':[]}):
+            with self.assertRaisesRegex(ValueError,'missing-file'):
+                f.products(['missing-file'])
+
     def test_rules(self):
         old=['2026-12-12',{'_cal.asdf':100}]
         for day,files,expected in [

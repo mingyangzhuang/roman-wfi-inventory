@@ -47,7 +47,7 @@ def collect(start,end):
     with ThreadPoolExecutor(3) as pool:
         return [r for page in pool.map(scan,inv.windows(start,end,72)) for r in page]
 
-def products(names):
+def products(names,attempt=0):
     result=defaultdict(dict)
     try:
         entries=post(dict(dataset_ids=names),'post_list_products')['products']
@@ -57,9 +57,17 @@ def products(names):
         return {**products(names[:half]),**products(names[half:])}
     for x in entries:
         name=x['dataset']
-        if x['access']=='PUBLIC' and x['filename'].startswith(name+'_'):
+        if name in names and x['access']=='PUBLIC' and x['filename'].startswith(name+'_'):
             result[name][x['filename'][len(name):]]=x.get('size')
-    if set(names)!=set(result):raise ValueError('Incomplete product manifest')
+    missing=[n for n in names if n not in result]
+    if missing:
+        print(f'Manifest attempt {attempt+1}: {len(missing)}/{len(names)} missing: {missing[:5]}',flush=True)
+        if attempt==2:
+            sample=[(x.get('filename'),x.get('access')) for x in entries if x.get('dataset') in missing][:4]
+            raise ValueError(f'Incomplete product manifest: {missing[:5]}, returned {len(entries)} rows, sample {sample}')
+        width=10 if attempt==0 else 1
+        for i in range(0,len(missing),width):
+            result.update(products(missing[i:i+width],attempt+1))
     return dict(result)
 
 def manifests(names,cache=None):
