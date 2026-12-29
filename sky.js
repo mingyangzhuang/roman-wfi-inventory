@@ -1,5 +1,5 @@
 (()=>{
- const svg=el('skySvg'),program=el('skyPid'),step=el('skyStep'),tip=el('skyTip'),list=el('skyList');
+ const svg=el('skySvg'),program=el('skyPid'),tip=el('skyTip'),list=el('skyList');
  const qty=(n,word)=>n.toLocaleString('en-US')+' '+word+(n===1?'':'s');
  const fields=[];
  for(const p of catalog){
@@ -19,9 +19,15 @@
  const total=items=>items.reduce((sum,x)=>sum+x.f[3],0);
  const stops=[[72,127,219],[25,184,213],[75,222,160],[205,231,92],[255,227,75]];
  // A common scale across all zoom levels and grid sizes and all PID selections.
+ // Center the 8° equatorial row at Dec 0°. All finer grids subdivide it.
+ function cellOrigin(item,size){
+   const dec=Math.min(item.dec,90-1e-10);
+   return [Math.floor(item.ra/size)*size,Math.floor((dec+4)/size)*size-4];
+ }
  const coarse=new Map();
- for(const width of [5,2])for(const item of fields){
-   const id=[width,Math.floor(item.ra/width),Math.min(90/width-1,Math.floor(item.dec/width))].join(',');
+ for(const item of fields){
+   const id=cellOrigin(item,8).join(',');
+
    coarse.set(id,(coarse.get(id)||0)+item.f[3]);
  }
  const decades=Math.max(1,Math.ceil(Math.log10(Math.max(1,...coarse.values()))));
@@ -149,7 +155,7 @@
    next=Math.max(1,Math.min(8,next));
    if(next===z)return;
    left+=1000*x*(1/z-1/next);topY+=536*y*(1/z-1/next);z=next;viewport();
-   if(step.value==='auto')renderMap();
+   renderMap();
  }
  el('zoomIn').onclick=()=>{
    if(chosen&&z<8){
@@ -199,13 +205,13 @@
  }
  function renderMap(){
    svg.replaceChildren();tip.hidden=true;chosen=null;grid();el('skyBack').hidden=true;eclipticGrid();toggleLatitude();
-   const size=step.value==='auto'?5/z:Number(step.value),bins=new Map();
+   const size=8/z,bins=new Map();
    el('skyResolution').textContent=size+'° / cell';
    const visible=filterFields();
    const visibleIds=new Set(visible.map(x=>x.f[0]));
    if(!matched)matched=new Set(all.filter(r=>visibleIds.has(r[13])));
    for(const item of visible){
-     const a=Math.floor(item.ra/size)*size,d=Math.min(90-size,Math.floor(item.dec/size)*size);
+     const [a,d]=cellOrigin(item,size);
      const id=a+','+d;
      if(!bins.has(id))bins.set(id,{a,d,items:[]});
      bins.get(id).items.push(item);
@@ -221,17 +227,17 @@
      for(const bin of top.slice(0,4)){
        const div=document.createElement('div');div.className='entry';
        div.classList.add('hot');
-       action(div,'RA '+bin.a+'–'+(bin.a+size)+'° · Dec '+bin.d+' to '+(bin.d+size)+'°',()=>bin.select());
+       action(div,'RA '+bin.a+'–'+(bin.a+size)+'° · Dec '+Math.max(-90,bin.d)+' to '+Math.min(90,bin.d+size)+'°',()=>bin.select());
        const count=document.createElement('strong');count.textContent=total(bin.items).toLocaleString('en-US');div.append(count);list.append(div);
      }
    }
    for(const bin of bins.values()){
-     const {a,d,items}=bin,b=a+size,e=d+size;
+     const {a,items}=bin,b=a+size,d=Math.max(-90,bin.d),e=Math.min(90,bin.d+size);
      const ids=[...new Set(items.map(x=>x.pid))];
      const range='RA '+a+'–'+b+'° · Dec '+d+' to '+e+'°';
      const label=qty(total(items),'exposure')+' · PID '+ids.join(', ')+'\n'+range;
      const [x,y]=project(b,e);
-     const node=shape('rect',{x,y,width:size*2.5,height:size*2.5,fill:color(total(items)),class:'tile',role:'button',tabindex:0,'aria-label':label});
+     const node=shape('rect',{x,y,width:size*2.5,height:(e-d)*2.5,fill:color(total(items)),class:'tile',role:'button',tabindex:0,'aria-label':label});
      function show(){
        if(drag)return;
        const breakdown=ids.map(id=>[id,total(items.filter(x=>x.pid===id))]).sort((a,b)=>b[1]-a[1]);
@@ -247,7 +253,7 @@
      node.onmouseenter=node.onfocus=show;
      node.onmouseleave=node.onblur=()=>tip.hidden=true;
      bin.select=node.onclick=()=>{
-       if(z>1){left=x+size*1.25-500/z;topY=y+size*1.25-268/z;viewport()}
+       if(z>1){left=x+size*1.25-500/z;topY=y+(e-d)*1.25-268/z;viewport()}
        chosen?.classList.remove('chosen');chosen=node;node.classList.add('chosen');tip.hidden=true;
        el('skyBack').hidden=false;
        inspect([...items].sort((a,b)=>b.f[3]-a.f[3]),range,qty(ids.length,'PID')+' · '+qty(items.length,'field')+' · '+qty(total(items),'exposure'));
@@ -263,7 +269,7 @@
  }
  el('skyBack').onclick=renderMap;
  el('ecliptic').onchange=toggleLatitude;
- program.onchange=step.onchange=renderMap;
- el('skyReset').onclick=()=>{clearBands();zoom(1);program.value='';step.selectedIndex=0;el('ecliptic').checked=true;renderMap()};
+ program.onchange=renderMap;
+ el('skyReset').onclick=()=>{clearBands();zoom(1);program.value='';el('ecliptic').checked=true;renderMap()};
  renderMap();
 })();
