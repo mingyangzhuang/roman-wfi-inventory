@@ -27,6 +27,6 @@ Open `output/index.html`; `output/exposures.json` is the portable machine-readab
 
 ### All-sky field map
 
-The offline dashboard embeds sky.html and sky.js. Plate carrée displays 5° or 10° RA/Dec bins with RA increasing leftward. Each bin sums exposures from mapped field centers. Color is linear in log10 N, with a common range for all PID choices and both grids. Blank cells have no mapped centers. The pink dashed J2000 ecliptic grid uses 30° intervals and marks both ecliptic poles. Neither cell size nor counts represent coverage area.
+The offline dashboard embeds sky.html and sky.js. Plate carrée displays 5° or 10° RA/Dec bins with RA increasing leftward. Each bin sums exposures from mapped field centers. Color is linear in log10 N, with a common range for all PID choices and both grids. Blank cells have no mapped centers. The pink dashed J2000 ecliptic latitude overlay uses 30° intervals without longitude lines and marks both ecliptic poles. Neither cell size nor counts represent coverage area.
 
 Use the manual render workflow option to republish the current snapshot without querying MAST. It requires matching live status and stored query times.

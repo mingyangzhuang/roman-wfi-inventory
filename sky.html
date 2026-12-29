@@ -15,17 +15,22 @@
 #sky .keys{font-size:13px;color:#405a70}#sky i{display:inline-block;width:11px;height:11px;border:1px solid #52738a;margin-right:5px;border-radius:2px}
 #skyTip{position:absolute;pointer-events:none;background:#fff;color:#0b2137;padding:7px 10px;border-radius:5px;box-shadow:0 2px 8px #0005;max-width:80%;font-size:13px;white-space:pre-line}
 @media(max-width:900px){#sky .frame{grid-template-columns:1fr}#sky #skyList{max-height:205px}#sky .bar h2{width:100%}#sky{padding:9px}#sky .bar label{max-width:100%}}
+#skyBack{margin:0 0 9px}#skyBack:not([hidden]){display:block}
+#sky .no-lat .latitude{display:none}
+#sky #skyStats{margin:6px 0 12px;color:#38526d}
+#sky .hot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}
+#sky .hot button{margin:0;text-align:left}#sky .hot strong{white-space:nowrap}
 </style>
 <div class="bar"><h2>All-sky fields</h2>
 <label>Program <select id="skyPid"><option value="">All PIDs</option></select></label>
 <label>Grid <select id="skyStep"><option selected>5°</option><option>10°</option></select></label>
-<label><input type="checkbox" id="ecliptic" checked> Ecliptic grid</label>
+<label><input type="checkbox" id="ecliptic" checked> Ecliptic latitude</label>
 <button id="skyReset">Reset map</button></div>
 <div class="frame"><div class="chart"><svg id="skySvg" viewBox="0 0 1000 536" role="group" aria-label="Plate carrée map of field centers, right ascension increases to the left"></svg><div hidden id="skyTip"></div></div>
-<aside><b id="skyTitle">Field explorer</b><p id="skyStats"></p><div id="skyList"></div></aside></div>
+<aside><button id="skyBack" hidden>← Back to overview</button><b id="skyTitle">Field explorer</b><p id="skyStats"></p><div id="skyList"></div></aside></div>
 <div class="keys"><strong>Exposures · log₁₀ N</strong>
 <div style="width:min(350px,90%);margin:4px 14px 18px;position:relative;height:11px;background:linear-gradient(90deg,#487fdb,#19b8d5,#4bdea0,#cde75c,#ffe34b);border-radius:4px" id="skyScale"></div>
-<span><i style="width:24px;height:0;border:0;border-top:2px dashed #d13f9d"></i>Ecliptic J2000 · 30°</span>
+<span id="skyLatKey"><i style="width:24px;height:0;border:0;border-top:2px dashed #d13f9d"></i>Ecliptic latitude β · J2000 · 30°</span>
 <span>Plate carrée · RA increases leftward</span></div>
 <small>Each cell sums exposures by field center for the selected program(s). Equal-size cells represent less sky near the poles. This map does not show footprints or exposure time. Hover for counts and PIDs, click for details.</small>
 </section>

@@ -58,7 +58,7 @@
      const ra=(Math.atan2(y*Math.cos(eps)-z*Math.sin(eps),x)/rad+360)%360;
      return project(ra,Math.asin(y*Math.sin(eps)+z*Math.cos(eps))/rad);
    }
-   const ink='#ff91d9',style={'pointer-events':'none'};
+   const ink='#ff91d9',style={'pointer-events':'none',class:'latitude'};
    function curve(points,alpha,width){
      let d='',last;
      for(const [x,y] of points){
@@ -71,15 +71,19 @@
      const [x,y]=xy(l,b);
      shape('text',{...style,x:x+6,y:y+dy,style:'fill:'+ink+';font:bold 14px system-ui;paint-order:stroke;stroke:#081a2e;stroke-width:3px'},text);
    }
-   for(let l=0;l<360;l+=30)curve(Array.from({length:721},(_,i)=>xy(l,-90+i/4)),.46,1);
    for(let b=-60;b<=60;b+=30){
-     curve(Array.from({length:1441},(_,i)=>xy(i/4,b)),b?.83:1,b?1.4:2);
+     curve(Array.from({length:1441},(_,i)=>xy(i/4,b)),b?.74:1,b?1.3:2.2);
      label(180,b,'β '+(b>0?'+':'')+b+'°',-5);
    }
+ }
+ function poles(){
+   const ink='#ff91d9',style={'pointer-events':'none',class:'latitude'};
    for(const b of [90,-90]){
-     const [cx,cy]=xy(0,b);
+     const [cx,cy]=project(b>0?270:90,Math.sign(b)*(90-23.4392911));
+     const x=cx-21,y=cy+(b>0?-25:24);
+     shape('line',{...style,x1:cx,y1:cy,x2:x,y2:y,stroke:ink,'stroke-width':1.3});
      shape('circle',{...style,cx,cy,r:4,stroke:ink,fill:'#081a2e','stroke-width':2});
-     label(0,b,b>0?'NEP +90°':'SEP −90°',-6);
+     shape('text',{...style,x:x-4,y:y+4,'text-anchor':'end',style:'fill:'+ink+';font:bold 14px system-ui;paint-order:stroke;stroke:#081a2e;stroke-width:3px'},b>0?'NEP +90°':'SEP −90°');
    }
  }
  let chosen;
@@ -96,7 +100,7 @@
    list.scrollTop=0;
  }
  function renderMap(){
-   svg.replaceChildren();tip.hidden=true;chosen=null;grid();
+   svg.replaceChildren();tip.hidden=true;chosen=null;grid();el('skyBack').hidden=true;eclipticGrid();toggleLatitude();
    const size=parseInt(step.value,10),bins=new Map();
    const visible=fields.filter(x=>!program.value||x.pid===Number(program.value));
    for(const item of visible){
@@ -110,11 +114,13 @@
      qty(count,'PID')+' · '+qty(visible.length,'field')+' · '+qty(bins.size,'cell')+' · '+qty(total(visible),'exposure'));
    if(!program.value){
      list.append('Select a cell or choose a program. Use the PID and field buttons to open matching exposures.');
+     const heading=document.createElement('h4');heading.textContent='Most exposures by cell';heading.style.margin='14px 0 6px';list.append(heading);
      const top=[...bins.values()].sort((x,y)=>total(y.items)-total(x.items));
      for(const bin of top.slice(0,4)){
        const div=document.createElement('div');div.className='entry';
-       action(div,'RA '+bin.a+'° · Dec '+bin.d+'°',()=>bin.select());
-       div.append(qty(total(bin.items),'exposure'));list.append(div);
+       div.classList.add('hot');
+       action(div,'RA '+bin.a+'–'+(bin.a+size)+'° · Dec '+bin.d+' to '+(bin.d+size)+'°',()=>bin.select());
+       const count=document.createElement('strong');count.textContent=total(bin.items).toLocaleString('en-US');div.append(count);list.append(div);
      }
    }
    for(const bin of bins.values()){
@@ -125,7 +131,12 @@
      const [x,y]=project(b,e);
      const node=shape('rect',{x,y,width:size*2.5,height:size*2.5,fill:color(total(items)),class:'tile',role:'button',tabindex:0,'aria-label':label});
      function show(){
-       tip.textContent=label+(ids.length===1?'\n'+items[0].name:'');tip.hidden=false;
+       const breakdown=ids.map(id=>[id,total(items.filter(x=>x.pid===id))]).sort((a,b)=>b[1]-a[1]);
+       tip.textContent=ids.length===1?label+'\n'+items[0].name:
+         range+'\n'+qty(total(items),'exposure')+' · '+qty(ids.length,'PID')+'\n'+
+         breakdown.slice(0,8).map(([id,n])=>'PID '+id+' · '+n.toLocaleString('en-US')).join('\n')+
+         (ids.length>8?'\nClick for all programs':'');
+       tip.hidden=false;
        const box=node.getBoundingClientRect(),frame=svg.parentElement.getBoundingClientRect();
        tip.style.left=Math.max(4,Math.min(box.right-frame.left+7,frame.width-tip.offsetWidth-5))+'px';
        tip.style.top=Math.max(4,box.top-frame.top-tip.offsetHeight-6)+'px';
@@ -134,13 +145,20 @@
      node.onmouseleave=node.onblur=()=>tip.hidden=true;
      bin.select=node.onclick=()=>{
        chosen?.classList.remove('chosen');chosen=node;node.classList.add('chosen');tip.hidden=true;
-       inspect(items,range,qty(ids.length,'PID')+' · '+qty(items.length,'field')+' · '+qty(total(items),'exposure'));
+       el('skyBack').hidden=false;
+       inspect([...items].sort((a,b)=>b.f[3]-a.f[3]),range,qty(ids.length,'PID')+' · '+qty(items.length,'field')+' · '+qty(total(items),'exposure'));
      };
      node.onkeydown=ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();bin.select()}};
    }
-   if(el('ecliptic').checked)eclipticGrid();
+   poles();
  }
- el('ecliptic').onchange=renderMap;
+ function toggleLatitude(){
+   const hide=!el('ecliptic').checked;
+   svg.classList.toggle('no-lat',hide);
+   el('skyLatKey').hidden=hide;
+ }
+ el('skyBack').onclick=renderMap;
+ el('ecliptic').onchange=toggleLatitude;
  program.onchange=step.onchange=renderMap;
  el('skyReset').onclick=()=>{program.value='';step.selectedIndex=0;el('ecliptic').checked=true;renderMap()};
  renderMap();
