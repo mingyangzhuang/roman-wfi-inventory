@@ -1,13 +1,13 @@
 (()=>{
  const svg=el('skySvg'),program=el('skyPid'),step=el('skyStep'),tip=el('skyTip'),list=el('skyList');
- const qty=(n,word)=>n+' '+word+(n===1?'':'s');
+ const qty=(n,word)=>n.toLocaleString('en-US')+' '+word+(n===1?'':'s');
  const fields=[];
  for(const p of catalog){
    const valid=p.at(-1).filter(f=>f[1].includes('°'));
    if(valid.length)program.add(new Option(p[0],p[0]));
    for(const f of valid){
      const [ra,dec]=f[1].replaceAll('°','').split(',').map(Number);
-     if(Number.isFinite(ra)&&Math.abs(dec)<=90)fields.push({pid:p[0],name:p[1],f,ra:(ra+360)%360,dec});
+     if(Number.isFinite(ra)&&Math.abs(dec)<=90)fields.push({pid:p[0],name:p[1],f,ra:ra>=0&&ra<360?ra:(ra+360)%360,dec});
    }
  }
  function shape(tag,attrs,label){
@@ -16,35 +16,71 @@
    if(label!==undefined)n.textContent=label;
    svg.append(n);return n;
  }
- function project(ra,dec){
-   const target=Math.PI*Math.sin(dec*Math.PI/180);
-   let lo=-Math.PI/2,hi=Math.PI/2;
-   for(let i=0;i<28;i++){
-     const t=(lo+hi)/2;
-     if(2*t+Math.sin(2*t)<target)lo=t;else hi=t;
-   }
-   const t=(lo+hi)/2;
-   return [500+451*(180-ra)/180*Math.cos(t),258-225.5*Math.sin(t)];
+ const total=items=>items.reduce((sum,x)=>sum+x.f[3],0);
+ const stops=[[72,127,219],[25,184,213],[75,222,160],[205,231,92],[255,227,75]];
+ // A common scale across both grid sizes and all PID selections.
+ const coarse=new Map();
+ for(const item of fields){
+   const id=Math.floor(item.ra/10)+','+Math.min(8,Math.floor(item.dec/10));
+   coarse.set(id,(coarse.get(id)||0)+item.f[3]);
  }
- function line(a,b,c,d){
-   const n=Math.ceil(Math.max(Math.abs(d-b),Math.abs(c-a))/1);
-   return Array.from({length:n+1},(_,i)=>project(a+(c-a)*i/n,b+(d-b)*i/n).map(x=>x.toFixed(2)).join(',')).join(' ');
+ const decades=Math.max(1,Math.ceil(Math.log10(Math.max(1,...coarse.values()))));
+ function color(n){
+   const t=4*Math.log10(Math.max(1,n))/decades,i=Math.min(3,Math.floor(t));
+   return 'rgb('+stops[i].map((v,j)=>Math.round(v+(stops[i+1][j]-v)*(t-i))).join(',')+')';
  }
+ for(let i=0;i<=decades;i++){
+   const tick=document.createElement('span');
+   tick.style.cssText='position:absolute;top:12px;transform:translateX(-50%);left:'+100*i/decades+'%';
+   tick.textContent=i>=3?10**(i-3)+'k':10**i;el('skyScale').append(tick);
+ }
+ function project(ra,dec){return [49+(360-ra)*2.5,31+(90-dec)*2.5]}
  function grid(){
-   shape('ellipse',{cx:500,cy:258,rx:451,ry:225.5,fill:'#102842',stroke:'#7190a9'});
-   for(let a=30;a<360;a+=30){
-     shape('polyline',{points:line(a,-90,a,90),fill:'none',stroke:a===180?'#6888a3':'#31506b'});
-     shape('text',{x:project(a,0)[0],y:507,'text-anchor':'middle'},a+'°');
+   shape('rect',{x:49,y:31,width:900,height:450,fill:'#102842'});
+   for(let a=0;a<=360;a+=30){
+     const x=project(a,0)[0];
+     shape('line',{x1:x,x2:x,y1:31,y2:481,stroke:a%180?'#34516c':'#7792a9'});
+     shape('text',{x,y:504,'text-anchor':'middle'},a+'°');
    }
-   for(let d=-60;d<=60;d+=30){
-     const [x,y]=project(360,d);
-     shape('line',{x1:x,x2:1000-x,y1:y,y2:y,stroke:d?'#31506b':'#7896b3'});
-     shape('text',{x:x-6,y:y+5,'text-anchor':'end'},(d>0?'+':'')+d+'°');
+   for(let d=-90;d<=90;d+=30){
+     const y=project(0,d)[1];
+     shape('line',{x1:49,x2:949,y1:y,y2:y,stroke:d%90?'#34516c':'#7792a9'});
+     shape('text',{x:44,y:y+5,'text-anchor':'end'},(d>0?'+':'')+d+'°');
    }
-   shape('text',{x:500,y:23,'text-anchor':'middle'},'Dec +90°');
+   shape('text',{x:49,y:21},'Dec');
    shape('text',{x:500,y:528,'text-anchor':'middle'},'← Right ascension');
-   shape('text',{x:951,y:507,'text-anchor':'middle'},'0°');
-   shape('text',{x:49,y:507,'text-anchor':'middle'},'360°');
+ }
+ // Rotate J2000 ecliptic vectors around the vernal equinox, splitting at the RA seam.
+ function eclipticGrid(){
+   const rad=Math.PI/180,eps=23.4392911*rad;
+   function xy(l,b){
+     const x=Math.cos(l*rad)*Math.cos(b*rad),y=Math.sin(l*rad)*Math.cos(b*rad),z=Math.sin(b*rad);
+     const ra=(Math.atan2(y*Math.cos(eps)-z*Math.sin(eps),x)/rad+360)%360;
+     return project(ra,Math.asin(y*Math.sin(eps)+z*Math.cos(eps))/rad);
+   }
+   const ink='#ff91d9',style={'pointer-events':'none'};
+   function curve(points,alpha,width){
+     let d='',last;
+     for(const [x,y] of points){
+       d+=(last===undefined||Math.abs(x-last)>450?'M':'L')+x.toFixed(2)+' '+y.toFixed(2);
+       last=x;
+     }
+     shape('path',{...style,d,fill:'none',stroke:ink,opacity:alpha,'stroke-width':width,'stroke-dasharray':'6 5'});
+   }
+   function label(l,b,text,dy){
+     const [x,y]=xy(l,b);
+     shape('text',{...style,x:x+6,y:y+dy,style:'fill:'+ink+';font:bold 14px system-ui;paint-order:stroke;stroke:#081a2e;stroke-width:3px'},text);
+   }
+   for(let l=0;l<360;l+=30)curve(Array.from({length:721},(_,i)=>xy(l,-90+i/4)),.46,1);
+   for(let b=-60;b<=60;b+=30){
+     curve(Array.from({length:1441},(_,i)=>xy(i/4,b)),b?.83:1,b?1.4:2);
+     label(180,b,'β '+(b>0?'+':'')+b+'°',-5);
+   }
+   for(const b of [90,-90]){
+     const [cx,cy]=xy(0,b);
+     shape('circle',{...style,cx,cy,r:4,stroke:ink,fill:'#081a2e','stroke-width':2});
+     label(0,b,b>0?'NEP +90°':'SEP −90°',-6);
+   }
  }
  let chosen;
  function inspect(items,title,summary){
@@ -71,23 +107,23 @@
    }
    const count=new Set(visible.map(x=>x.pid)).size;
    inspect(program.value?visible:[],program.value?'PID '+program.value:'Field explorer',
-     qty(count,'PID')+' · '+qty(visible.length,'field')+' · '+qty(bins.size,'cell'));
+     qty(count,'PID')+' · '+qty(visible.length,'field')+' · '+qty(bins.size,'cell')+' · '+qty(total(visible),'exposure'));
    if(!program.value){
      list.append('Select a cell or choose a program. Use the PID and field buttons to open matching exposures.');
-     const top=[...bins.values()].sort((x,y)=>new Set(y.items.map(i=>i.pid)).size-new Set(x.items.map(i=>i.pid)).size||y.items.length-x.items.length);
+     const top=[...bins.values()].sort((x,y)=>total(y.items)-total(x.items));
      for(const bin of top.slice(0,4)){
        const div=document.createElement('div');div.className='entry';
        action(div,'RA '+bin.a+'° · Dec '+bin.d+'°',()=>bin.select());
-       div.append(new Set(bin.items.map(x=>x.pid)).size+' PIDs');list.append(div);
+       div.append(qty(total(bin.items),'exposure'));list.append(div);
      }
    }
    for(const bin of bins.values()){
      const {a,d,items}=bin,b=a+size,e=d+size;
      const ids=[...new Set(items.map(x=>x.pid))];
      const range='RA '+a+'–'+b+'° · Dec '+d+' to '+e+'°';
-     const label='PID '+ids.join(', ')+'\n'+range;
-     const node=shape('polygon',{points:[line(a,d,b,d),line(b,d,b,e),line(b,e,a,e),line(a,e,a,d)].join(' '),
-       fill:ids.length>1?'#ffc361':'#54dfd4',class:'tile',role:'button',tabindex:0,'aria-label':label});
+     const label=qty(total(items),'exposure')+' · PID '+ids.join(', ')+'\n'+range;
+     const [x,y]=project(b,e);
+     const node=shape('rect',{x,y,width:size*2.5,height:size*2.5,fill:color(total(items)),class:'tile',role:'button',tabindex:0,'aria-label':label});
      function show(){
        tip.textContent=label+(ids.length===1?'\n'+items[0].name:'');tip.hidden=false;
        const box=node.getBoundingClientRect(),frame=svg.parentElement.getBoundingClientRect();
@@ -98,12 +134,14 @@
      node.onmouseleave=node.onblur=()=>tip.hidden=true;
      bin.select=node.onclick=()=>{
        chosen?.classList.remove('chosen');chosen=node;node.classList.add('chosen');tip.hidden=true;
-       inspect(items,range,qty(ids.length,'PID')+' · '+qty(items.length,'field'));
+       inspect(items,range,qty(ids.length,'PID')+' · '+qty(items.length,'field')+' · '+qty(total(items),'exposure'));
      };
      node.onkeydown=ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();bin.select()}};
    }
+   if(el('ecliptic').checked)eclipticGrid();
  }
+ el('ecliptic').onchange=renderMap;
  program.onchange=step.onchange=renderMap;
- el('skyReset').onclick=()=>{program.value='';step.selectedIndex=1;renderMap()};
+ el('skyReset').onclick=()=>{program.value='';step.selectedIndex=0;el('ecliptic').checked=true;renderMap()};
  renderMap();
 })();

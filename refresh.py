@@ -19,7 +19,7 @@ def interval(end,mode):
 
 from filedates import update
 
-def publish(stage,out):
+def publish(stage,out,existing=None):
     import csv, os, subprocess, sqlite3
     from pointings import build,export,fields
     start,end,updated=json.loads((stage/'query.json').read_text())
@@ -34,6 +34,10 @@ def publish(stage,out):
     status=dict(updated=updated,cutoff=inv.stamp(inv.utc(end)-timedelta(days=7)),
                 new=len(after.keys()-before.keys()),absent=len(before.keys()-after.keys()),
                 changed=sum(r.get("detected")==updated and r.get("event") not in ("Baseline","New observation") for r in rows),file_start=start,file_end=end)
+    if existing is not None:
+        if (existing['updated'],existing['file_start'],existing['file_end'])!=(updated,start,end):
+            raise ValueError('Published status and inventory-state disagree')
+        status=existing
     bundle=build(rows,stage)
     export(bundle,stage)
     catalog,mapping=fields(bundle,rows)
@@ -57,12 +61,12 @@ def publish(stage,out):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()
-    p.add_argument('--mode',choices=['auto','daily','weekly','monthly','full'],default='auto')
+    p.add_argument('--mode',choices=['auto','daily','weekly','monthly','full','render'],default='auto')
     p.add_argument('--end',type=inv.utc,default=datetime.now(timezone.utc).replace(hour=0,minute=0,second=0,microsecond=0))
     p.add_argument('--stage-only',type=Path)
     args=p.parse_args()
     out=ROOT/'postfocus'
-    start=interval(args.end,args.mode)
+    start=START if args.mode=="render" else interval(args.end,args.mode)
     if not (out/'inventory.sqlite3').exists():p.error('Restore the inventory-state snapshot first')
     if args.end!=args.end.replace(hour=0,minute=0,second=0,microsecond=0) or args.end<=START:
         p.error('Use a UTC midnight after 2026-10-13')
@@ -76,5 +80,8 @@ if __name__=='__main__':
             stage=Path(tmp)/'snapshot'
             if out.exists():shutil.copytree(out,stage)
             else:stage.mkdir()
-            update(stage,start,args.end)
-            publish(stage,out)
+            if args.mode=='render':
+                publish(stage,out,json.loads((out/'status.json').read_text()))
+            else:
+                update(stage,start,args.end)
+                publish(stage,out)

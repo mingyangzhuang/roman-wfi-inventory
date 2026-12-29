@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [auto, daily, weekly, monthly, full]
+        options: [auto, daily, weekly, monthly, full, render]
         default: auto
   schedule:
     - cron: '17 6 * * *'
@@ -34,11 +34,15 @@ jobs:
           set -eu
           python3 -B -m unittest
           cp -R state/postfocus postfocus
+          if [ "$MODE" = render ]; then
+            curl -fsSL --retry 3 https://mingyangzhuang.github.io/roman-wfi-inventory/status.json -o postfocus/status.json
+          fi
           python3 -B refresh.py --mode "$MODE"
           test -s postfocus/index.html
           test "$(wc -l < postfocus/gaps.csv)" -eq 1
           mkdir public
           cp postfocus/{index.html,fields.csv,pointing_groups.csv,program_centers.csv,all.csv,status.json,file_changes.csv} public/
+          if [ "$MODE" = render ]; then exit 0; fi
           cp -R postfocus/centers state/postfocus/
           cp postfocus/{inventory.sqlite3,exposures.json,query.json,files.json.gz,file_changes.csv} state/postfocus/
           git -C state config user.name github-actions

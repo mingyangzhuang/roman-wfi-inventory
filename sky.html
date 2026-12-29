@@ -8,7 +8,7 @@
 #sky .chart{position:relative;background:#081a2e;border-radius:10px;display:grid;align-items:center;min-width:0}
 #sky svg{width:100%;display:block}#sky text{fill:#c3d8e9;font:15px system-ui}
 #sky .tile{cursor:pointer;stroke:#0b2137;stroke-width:.65}
-#sky .tile:hover,#sky .tile:focus,#sky .chosen{stroke:white;stroke-width:2;outline:none;fill:#fff}
+#sky .tile:hover,#sky .tile:focus,#sky .chosen{stroke:white;stroke-width:2;outline:none}
 #sky aside{border:1px solid #d7e3ec;border-radius:10px;padding:14px;min-width:0;background:#f6fafc}
 #sky #skyList{max-height:330px;overflow:auto}#sky .entry{font-size:13px;border-top:1px solid #d7e3ec;padding:9px 0;line-height:1.55}
 #sky .entry button{font-weight:650;margin:0 4px 4px 0;font-size:13px}#sky button:hover{background:#dfedf6}
@@ -18,10 +18,14 @@
 </style>
 <div class="bar"><h2>All-sky fields</h2>
 <label>Program <select id="skyPid"><option value="">All PIDs</option></select></label>
-<label>Grid <select id="skyStep"><option>2°</option><option selected>5°</option><option>10°</option></select></label>
+<label>Grid <select id="skyStep"><option selected>5°</option><option>10°</option></select></label>
+<label><input type="checkbox" id="ecliptic" checked> Ecliptic grid</label>
 <button id="skyReset">Reset map</button></div>
-<div class="frame"><div class="chart"><svg id="skySvg" viewBox="0 0 1000 536" role="group" aria-label="Mollweide map of field centers, right ascension increases to the left"></svg><div hidden id="skyTip"></div></div>
+<div class="frame"><div class="chart"><svg id="skySvg" viewBox="0 0 1000 536" role="group" aria-label="Plate carrée map of field centers, right ascension increases to the left"></svg><div hidden id="skyTip"></div></div>
 <aside><b id="skyTitle">Field explorer</b><p id="skyStats"></p><div id="skyList"></div></aside></div>
-<div class="keys"><span><i style="background:var(--mint)"></i>One PID</span><span><i style="background:var(--gold)"></i>Multiple PIDs</span><span>Mollweide · RA increases leftward · Dec in degrees</span></div>
-<small>Cells mark field centers only, not footprints or sky coverage. Internal calibrations and unknown positions are excluded. Hover for PIDs, click to pin a cell and inspect its fields.</small>
+<div class="keys"><strong>Exposures · log₁₀ N</strong>
+<div style="width:min(350px,90%);margin:4px 14px 18px;position:relative;height:11px;background:linear-gradient(90deg,#487fdb,#19b8d5,#4bdea0,#cde75c,#ffe34b);border-radius:4px" id="skyScale"></div>
+<span><i style="width:24px;height:0;border:0;border-top:2px dashed #d13f9d"></i>Ecliptic J2000 · 30°</span>
+<span>Plate carrée · RA increases leftward</span></div>
+<small>Each cell sums exposures by field center for the selected program(s). Equal-size cells represent less sky near the poles. This map does not show footprints or exposure time. Hover for counts and PIDs, click for details.</small>
 </section>
