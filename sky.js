@@ -18,10 +18,10 @@
  }
  const total=items=>items.reduce((sum,x)=>sum+x.f[3],0);
  const stops=[[72,127,219],[25,184,213],[75,222,160],[205,231,92],[255,227,75]];
- // A common scale across both grid sizes and all PID selections.
+ // A common scale across all zoom levels and grid sizes and all PID selections.
  const coarse=new Map();
- for(const item of fields){
-   const id=Math.floor(item.ra/10)+','+Math.min(8,Math.floor(item.dec/10));
+ for(const width of [5,2])for(const item of fields){
+   const id=[width,Math.floor(item.ra/width),Math.min(90/width-1,Math.floor(item.dec/width))].join(',');
    coarse.set(id,(coarse.get(id)||0)+item.f[3]);
  }
  const decades=Math.max(1,Math.ceil(Math.log10(Math.max(1,...coarse.values()))));
@@ -147,9 +147,17 @@
  }
  function zoom(next,x=.5,y=.5){
    next=Math.max(1,Math.min(8,next));
+   if(next===z)return;
    left+=1000*x*(1/z-1/next);topY+=536*y*(1/z-1/next);z=next;viewport();
+   if(step.value==='auto')renderMap();
  }
- el('zoomIn').onclick=()=>zoom(z*2);
+ el('zoomIn').onclick=()=>{
+   if(chosen&&z<8){
+     const box=chosen.getBBox();
+     left=box.x+box.width/2-500/z;topY=box.y+box.height/2-268/z;
+   }
+   zoom(z*2);
+ };
  el('zoomOut').onclick=()=>zoom(z/2);
  el('zoomHome').onclick=()=>zoom(1);
  svg.addEventListener('wheel',e=>{
@@ -191,7 +199,8 @@
  }
  function renderMap(){
    svg.replaceChildren();tip.hidden=true;chosen=null;grid();el('skyBack').hidden=true;eclipticGrid();toggleLatitude();
-   const size=parseInt(step.value,10),bins=new Map();
+   const size=step.value==='auto'?5/z:Number(step.value),bins=new Map();
+   el('skyResolution').textContent=size+'° / cell';
    const visible=filterFields();
    const visibleIds=new Set(visible.map(x=>x.f[0]));
    if(!matched)matched=new Set(all.filter(r=>visibleIds.has(r[13])));

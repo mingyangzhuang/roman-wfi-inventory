@@ -31,7 +31,7 @@
 </style>
 <div class="bar"><h2>All-sky fields</h2>
 <label>Program <select id="skyPid"><option value="">All PIDs</option></select></label>
-<label>Grid <select id="skyStep"><option selected>5°</option><option>10°</option></select></label>
+<label>Grid <select id="skyStep"><option value="auto" selected>Auto</option><option value="2">Fixed 2°</option><option value="5">Fixed 5°</option></select></label> <b id="skyResolution" aria-live="polite"></b>
 <label><input type="checkbox" id="ecliptic" checked> Ecliptic latitude</label>
 <button id="skyReset">Reset map</button></div>
 <div class="bar filters"><label>Minimum filters <select id="minBands"><option value="0">Any</option></select></label>
@@ -44,5 +44,5 @@
 <div style="width:min(350px,90%);margin:4px 14px 18px;position:relative;height:11px;background:linear-gradient(90deg,#487fdb,#19b8d5,#4bdea0,#cde75c,#ffe34b);border-radius:4px" id="skyScale"></div>
 <span id="skyLatKey"><i style="width:24px;height:0;border:0;border-top:2px dashed #d13f9d"></i>Ecliptic latitude β · J2000 · 30°</span>
 <span>Plate carrée · RA increases leftward</span></div>
-<small>Each cell sums exposures by field center for the selected program(s). Equal-size cells represent less sky near the poles. This map does not show footprints or exposure time. Hover for counts and PIDs, click for details.</small>
+<small>Auto halves cell width at each zoom step. Each cell sums exposures by field center for the selected program(s). Equal-size cells represent less sky near the poles. This map does not show footprints or exposure time. Hover for counts and PIDs, click for details.</small>
 </section>
