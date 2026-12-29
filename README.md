@@ -24,3 +24,7 @@ Open `output/index.html`; `output/exposures.json` is the portable machine-readab
 - No upload or schedule is configured. To publish later, an approved GitHub workflow would persist the SQLite state across runs and deploy only the static report to Pages.
 
 
+
+### All-sky field map
+
+The self-contained dashboard embeds sky.html and sky.js. Field centers are binned by RA and Dec in 2°, 5° (default) or 10° intervals and projected using Mollweide centered at RA 180°. A cell is colored by distinct program count. Coordinate bins have different sky areas at different declinations and do not measure observed area. Choose a PID to isolate it. Select a cell and then a field or PID button to filter exposures. No external map services are used.

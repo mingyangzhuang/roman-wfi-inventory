@@ -174,6 +174,7 @@ select,input,button{{font:inherit}}button{{cursor:pointer}} summary{{cursor:poin
 <details><summary>{'File Date queries' if status else 'UTC coverage'} (end exclusive)</summary><p>{escape(coverage)}</p></details>
 <p class="warn">Gaps in latest requested window: {escape(gap_text)}.</p>
 <small>Guide mode is a planned configuration, not proof of guiding performance. DEFO modes flag configured defocus; other records are not certified in focus. PA is spacecraft V3.</small></header>
+{Path(__file__).with_name('sky.html').read_text()}
 <section><h2>Programs</h2><p>Choose a PID or expand its fields, then inspect 3′ groups to filter exposures. The center shown is the largest sky field.</p>
 <label>Find program <input id="findProgram" placeholder="PID, name or filter"></label>
 <details><summary>Pointing groups and 8-filter days</summary>
@@ -213,6 +214,8 @@ function draw(){{
 }}
 el('q').oninput=()=>{{page=0;draw();}};for(const i of ['category','guide','order','event','latest'])el(i).onchange=()=>{{page=0;draw();}};
 el('prev').onclick=()=>{{page--;draw();}};el('next').onclick=()=>{{page++;draw();}};draw();
+</script><script>
+{Path(__file__).with_name('sky.js').read_text()}
 </script></html>"""
 
 def main():

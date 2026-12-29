@@ -1,0 +1,27 @@
+<section id="sky">
+<style>
+#sky{--sea:#102842;--mint:#54dfd4;--gold:#ffc361}
+#sky .bar,#sky .keys{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#sky .bar h2{margin:0 auto 0 0}#sky label{margin:0}
+#sky select,#sky button{border:1px solid #b7cbd9;background:white;color:#154464;border-radius:6px;padding:5px 9px;max-width:100%}
+#sky .frame{display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:12px;margin:14px 0 9px}
+#sky .chart{position:relative;background:#081a2e;border-radius:10px;display:grid;align-items:center;min-width:0}
+#sky svg{width:100%;display:block}#sky text{fill:#c3d8e9;font:15px system-ui}
+#sky .tile{cursor:pointer;stroke:#0b2137;stroke-width:.65}
+#sky .tile:hover,#sky .tile:focus,#sky .chosen{stroke:white;stroke-width:2;outline:none;fill:#fff}
+#sky aside{border:1px solid #d7e3ec;border-radius:10px;padding:14px;min-width:0;background:#f6fafc}
+#sky #skyList{max-height:330px;overflow:auto}#sky .entry{font-size:13px;border-top:1px solid #d7e3ec;padding:9px 0;line-height:1.55}
+#sky .entry button{font-weight:650;margin:0 4px 4px 0;font-size:13px}#sky button:hover{background:#dfedf6}
+#sky .keys{font-size:13px;color:#405a70}#sky i{display:inline-block;width:11px;height:11px;border:1px solid #52738a;margin-right:5px;border-radius:2px}
+#skyTip{position:absolute;pointer-events:none;background:#fff;color:#0b2137;padding:7px 10px;border-radius:5px;box-shadow:0 2px 8px #0005;max-width:80%;font-size:13px;white-space:pre-line}
+@media(max-width:900px){#sky .frame{grid-template-columns:1fr}#sky #skyList{max-height:205px}#sky .bar h2{width:100%}#sky{padding:9px}#sky .bar label{max-width:100%}}
+</style>
+<div class="bar"><h2>All-sky fields</h2>
+<label>Program <select id="skyPid"><option value="">All PIDs</option></select></label>
+<label>Grid <select id="skyStep"><option>2°</option><option selected>5°</option><option>10°</option></select></label>
+<button id="skyReset">Reset map</button></div>
+<div class="frame"><div class="chart"><svg id="skySvg" viewBox="0 0 1000 536" role="group" aria-label="Mollweide map of field centers, right ascension increases to the left"></svg><div hidden id="skyTip"></div></div>
+<aside><b id="skyTitle">Field explorer</b><p id="skyStats"></p><div id="skyList"></div></aside></div>
+<div class="keys"><span><i style="background:var(--mint)"></i>One PID</span><span><i style="background:var(--gold)"></i>Multiple PIDs</span><span>Mollweide · RA increases leftward · Dec in degrees</span></div>
+<small>Cells mark field centers only, not footprints or sky coverage. Internal calibrations and unknown positions are excluded. Hover for PIDs, click to pin a cell and inspect its fields.</small>
+</section>
