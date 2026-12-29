@@ -1,10 +1,13 @@
 const catalog=JSON.parse(el('catalog').textContent);
 let group=null;
 const cell=(tr,value)=>{const td=tr.insertCell();td.textContent=value;return td};
-function pick(k,id=null){
+let skyMatch=null;
+function pick(k,id=null,match=null,description=''){
+  skyMatch=match;
   el('event').value='';el('latest').checked=false;
   pid=k;group=id;el('order').value=id?'obs':'time';el('q').value='';el('category').value='';el('guide').value='';
   el('selection').textContent=id?(id.includes('-F')?'Field ':'Group ')+id:k?'PID '+k:'All programs';
+  if(match)el('selection').textContent+=' · '+description;
   page=0;draw();el('selection').scrollIntoView({block:'center'});
 }
 function action(td,title,onClick){

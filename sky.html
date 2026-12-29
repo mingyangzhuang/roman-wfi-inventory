@@ -20,12 +20,24 @@
 #sky #skyStats{margin:6px 0 12px;color:#38526d}
 #sky .hot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}
 #sky .hot button{margin:0;text-align:left}#sky .hot strong{white-space:nowrap}
+#sky .filters{margin:12px 0 6px;gap:7px}#bands{display:flex;flex-wrap:wrap;gap:5px}
+#bands label{font-size:13px;border:1px solid #c4d6e2;border-radius:6px;padding:5px;cursor:pointer}
+#bands label:has(:checked){background:#d9f4f1;color:#075750;border-color:#31988c}
+#bands input{vertical-align:middle;accent-color:#137e78}
+#sky .zoom{margin-top:9px;gap:6px}#sky .zoom button{font-size:14px;padding:4px 10px}
+#sky button:disabled{opacity:.45;cursor:default}#sky #skyView{margin-left:auto;background:#155578;color:white}
+#skySvg.zoomed{cursor:grab;touch-action:none}#skySvg.zoomed:active{cursor:grabbing}
+#skySvg.zoomed text{font-size:var(--zoomFont)!important}#skySvg .tile,#skySvg path,#skySvg line{vector-effect:non-scaling-stroke}
 </style>
 <div class="bar"><h2>All-sky fields</h2>
 <label>Program <select id="skyPid"><option value="">All PIDs</option></select></label>
 <label>Grid <select id="skyStep"><option selected>5°</option><option>10°</option></select></label>
 <label><input type="checkbox" id="ecliptic" checked> Ecliptic latitude</label>
 <button id="skyReset">Reset map</button></div>
+<div class="bar filters"><label>Minimum filters <select id="minBands"><option value="0">Any</option></select></label>
+<div id="bands"></div><button id="allBands">All 8</button><button id="clearBands">Clear filters</button></div>
+<small id="bandNote"></small>
+<div class="bar zoom"><button id="zoomOut" aria-label="Zoom out">−</button><b id="zoomLevel">1×</b><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomHome">Fit sky</button><small>Shift + wheel to zoom · Drag to pan</small><small id="skyCoords" style="font-variant-numeric:tabular-nums"></small><button id="skyView">View exposures ↓</button></div>
 <div class="frame"><div class="chart"><svg id="skySvg" viewBox="0 0 1000 536" role="group" aria-label="Plate carrée map of field centers, right ascension increases to the left"></svg><div hidden id="skyTip"></div></div>
 <aside><button id="skyBack" hidden>← Back to overview</button><b id="skyTitle">Field explorer</b><p id="skyStats"></p><div id="skyList"></div></aside></div>
 <div class="keys"><strong>Exposures · log₁₀ N</strong>

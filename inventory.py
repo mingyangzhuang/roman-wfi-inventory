@@ -200,7 +200,7 @@ let pid=null,page=0; const size=150;
 {Path(__file__).with_name('programs.js').read_text()}
 function draw(){{
  const terms=el('q').value.trim().toLowerCase().split(/\\s+/), cat=el('category').value,g=el('guide').value;
- const filtered=all.filter(r=>{{const modes=r[8].split(', ');return (!el('event').value||r[16].includes(el('event').value))&&(!el('latest').checked||r[17]===el('run')?.textContent)&&(pid===null||r[1]===pid)&&(group===null||r[12]===group||r[13]===group)&&(!cat||r[2]===cat)
+ const filtered=all.filter(r=>{{const modes=r[8].split(', ');return (!skyMatch||skyMatch(r))&&(!el('event').value||r[16].includes(el('event').value))&&(!el('latest').checked||r[17]===el('run')?.textContent)&&(pid===null||r[1]===pid)&&(group===null||r[12]===group||r[13]===group)&&(!cat||r[2]===cat)
  &&(!g||(g==='nominal'?modes.every(m=>['WIM','WSM'].includes(m)):g==='defo'?modes.some(m=>m.startsWith('DEFO')):modes.some(m=>['NONE','Unknown'].includes(m))))
  &&terms.every(v=>r.join(' ').toLowerCase().includes(v));}});
  const sortIndex=el('order').value==='file'?15:el('order').value==='detected'?17:0;
